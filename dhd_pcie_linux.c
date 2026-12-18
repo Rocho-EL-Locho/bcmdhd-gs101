@@ -105,6 +105,8 @@ unsigned char gpio_direction = 0;
 #define BCMPCI_DEV_ID PCI_ANY_ID
 #endif
 
+extern int dhd_plat_pcie_link_an(void);
+
 #ifdef FORCE_TPOWERON
 extern uint32 tpoweron_scale;
 #endif /* FORCE_TPOWERON */
@@ -889,6 +891,17 @@ static int dhdpcie_pci_resume_early(struct device *dev)
 		bus = pch->bus;
 	}
 	if (!bus) {
+		return ret;
+	}
+
+	/*
+	 * Pixel 6 (S.1): Liegt der Link noch schlafen (resume_early läuft vor
+	 * resume) oder ist der Chip zurückgesetzt/stromlos, friert jeder
+	 * BAR-Zugriff (pcie_corereg) den Bus ein. Nur der Weckgrund ginge
+	 * verloren.
+	 */
+	if (!bus->dhd || bus->dhd->dongle_reset || !dhd_plat_pcie_link_an()) {
+		DHD_INFO(("%s: Link aus oder Chip aus, kein Registerzugriff\n", __FUNCTION__));
 		return ret;
 	}
 

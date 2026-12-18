@@ -56,7 +56,8 @@
 #define EXYNOS_PCIE_VENDOR_ID 0x144d
 #if defined(CONFIG_SOC_GOOGLE)
 #define EXYNOS_PCIE_DEVICE_ID 0xecec
-#define EXYNOS_PCIE_CH_NUM 0
+/* Pixel 6/pmOS (C.2): WLAN hängt beim gs101 an Kanal 1; gilt schon vor carddetect (DT ch-num) */
+#define EXYNOS_PCIE_CH_NUM 1
 #else
 #error "Not supported platform"
 #endif /* CONFIG_SOC_GOOGLE */
@@ -97,6 +98,8 @@ extern int exynos_pcie_l1_exit(int ch_num);
 #ifdef EXYNOS_PCIE_DEBUG
 extern void exynos_pcie_register_dump(int ch_num);
 #endif /* EXYNOS_PCIE_DEBUG */
+/* S.1: immer gebraucht (dhd_plat_pcie_link_an), nicht nur zum Debuggen (Review S.1) */
+extern int gs101_pcie_link_an(int ch_num);
 #ifdef PRINT_WAKEUP_GPIO_STATUS
 extern void exynos_pin_dbg_show(unsigned int pin, const char* str);
 #endif /* PRINT_WAKEUP_GPIO_STATUS */
@@ -533,8 +536,12 @@ dhd_wifi_init_gpio(void)
 
 	wlan_reg_on = of_get_named_gpio(root_node, WIFI_WL_REG_ON_PROPNAME, 0);
 	if (!gpio_is_valid(wlan_reg_on)) {
-		DHD_ERROR(("Invalid gpio pin : %d\n", wlan_reg_on));
-		return -ENODEV;
+		/*
+		 * Pixel 6/pmOS (C.2): WLAN_EN gehört pcie-gs101 (pm_resume/pm_suspend).
+		 * S.1b: die Weckleitung trotzdem einrichten.
+		 */
+		DHD_ERROR(("%s: kein wl_reg_on, Strom über pcie-gs101\n", __FUNCTION__));
+		goto host_wake;
 	}
 
 	/* ========== WLAN_PWR_EN ============ */
@@ -570,6 +577,7 @@ dhd_wifi_init_gpio(void)
 	/* Wait for WIFI_TURNON_DELAY due to power stability */
 	msleep(WIFI_TURNON_DELAY);
 
+host_wake:
 #ifdef CONFIG_BCMDHD_OOB_HOST_WAKE
 	/* ========== WLAN_HOST_WAKE ============ */
 	wlan_host_wake_up = of_get_named_gpio(root_node,
@@ -602,6 +610,14 @@ dhd_wlan_power(int onoff)
 	DHD_INFO(("------------------------------------------------\n"));
 	DHD_INFO(("%s Enter: power %s\n", __func__, onoff ? "on" : "off"));
 
+	if (!gpio_is_valid(wlan_reg_on)) {
+		/*
+		 * Pixel 6/pmOS (C.2): WL_REG_ON gehört pcie-gs101. Aus = Link aus und
+		 * Chip stromlos; an = Chip versorgt, der Link folgt mit pm_resume.
+		 */
+		return gs101_pcie_wlan_power(pcie_ch_num, onoff);
+	}
+
 	if (onoff) {
 		if (gpio_direction_output(wlan_reg_on, 1)) {
 			DHD_ERROR(("%s: WL_REG_ON is failed to pull up\n", __FUNCTION__));
@@ -630,6 +646,12 @@ dhd_wlan_power(int onoff)
 	return 0;
 }
 EXPORT_SYMBOL(dhd_wlan_power);
+
+/* S.1: späte PM-Rückrufe dürfen nur bei laufendem Link auf den Chip zugreifen */
+int dhd_plat_pcie_link_an(void)
+{
+	return gs101_pcie_link_an(pcie_ch_num) == 1;
+}
 
 static int
 dhd_wlan_reset(int onoff)

@@ -151,6 +151,12 @@ extern s32 wl_cfgscan_cancel_listen_on_channel(struct bcm_cfg80211 *cfg, bool no
 extern s32 wl_cfgscan_remain_on_channel(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
 	struct ieee80211_channel *channel, unsigned int duration, u64 *cookie,
 	const u8 *rx_addr);
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+/* Pixel 6/pmOS (C.2): Hülle mit 7.x-Signatur (Cookie als Wert) */
+extern s32 wl_cfgscan_remain_on_channel_v7(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
+	struct ieee80211_channel *channel, unsigned int duration, u64 cookie,
+	const u8 *rx_addr);
+#endif
 #else
 extern s32 wl_cfgscan_remain_on_channel(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
 	struct ieee80211_channel *channel, enum nl80211_channel_type channel_type,

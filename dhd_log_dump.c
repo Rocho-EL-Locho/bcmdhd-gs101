@@ -208,7 +208,8 @@ dhd_log_flush(dhd_pub_t *dhdp, log_dump_type_t *type)
 
 	dhd_info = (dhd_info_t *)dhdp->info;
 	/* in case of trap get preserve logs from ETD */
-#if defined(BCMPCIE) && defined(EWP_ETD_PRSRV_LOGS)
+/* Pixel 6/pmOS (C.2): Definition steht in dhd_pcie.c innerhalb von DHD_SSSR_DUMP */
+#if defined(BCMPCIE) && defined(EWP_ETD_PRSRV_LOGS) && defined(DHD_SSSR_DUMP)
 	if (dhdp->dongle_trap_occured &&
 			dhdp->extended_trap_data) {
 		dhdpcie_get_etd_preserve_logs(dhdp, (uint8 *)dhdp->extended_trap_data,

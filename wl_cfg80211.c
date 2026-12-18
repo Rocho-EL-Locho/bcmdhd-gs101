@@ -1321,8 +1321,11 @@ static const u32 __wl_cipher_suites[] = {
 #ifdef WL_GCMP
 	WLAN_CIPHER_SUITE_GCMP,
 	WLAN_CIPHER_SUITE_GCMP_256,
+	/* Pixel 6/pmOS (C.2): BIP_GMAC_128/256 stehen mit MFP schon oben – 7.3 lehnt Duplikate ab */
+#if !defined(MFP) || (LINUX_VERSION_CODE < KERNEL_VERSION(4, 0, 0))
 	WLAN_CIPHER_SUITE_BIP_GMAC_128,
 	WLAN_CIPHER_SUITE_BIP_GMAC_256,
+#endif
 #endif /* WL_GCMP */
 };
 
@@ -8454,6 +8457,71 @@ fail:
 }
 
 #undef IF_COUNTERS_PARAM_CONTAINER_LEN_MAX
+
+/*
+ * Pixel 6 (S.2.3, lokal): NetworkManager fragt die verbundene Station alle
+ * 6 s ab (periodic_update, nl80211 GET/DUMP_STATION). Jede Abfrage weckt über
+ * dhd_wl_ioctl den PCIe-Bus und sperrt so den Systemleerlauf SICD. Android
+ * stellt RSSI-Abfragen bei Display aus ein (ClientModeImpl.handleScreenStateChanged
+ * → enableRssiPolling(false)); NetworkManager hat dafür keine Einstellung.
+ * Gleiche Wirkung hier: Solange der Suspend-Modus gilt (SETSUSPENDMODE 1, setzt
+ * oriole-einschlafen bei Display aus; dhd->early_suspended), beantwortet der
+ * Treiber Abfragen für die zuletzt abgefragte verbundene Station aus dieser
+ * letzten Antwort, ohne den Bus zu wecken. Bewusste Abweichung (Ort: Treiber
+ * statt Abfrager). Kopiert werden nur die Skalarfelder, die get_station füllt.
+ */
+static void
+wl_sta_cache_copy(struct station_info *dst, const struct station_info *src)
+{
+	dst->filled = src->filled;
+	dst->connected_time = src->connected_time;
+	dst->inactive_time = src->inactive_time;
+	dst->rx_bytes = src->rx_bytes;
+	dst->tx_bytes = src->tx_bytes;
+	dst->signal = src->signal;
+	dst->chains = src->chains;
+	(void)memcpy_s(dst->chain_signal, sizeof(dst->chain_signal),
+		src->chain_signal, sizeof(src->chain_signal));
+	dst->txrate = src->txrate;
+	dst->rxrate = src->rxrate;
+	dst->rx_packets = src->rx_packets;
+	dst->tx_packets = src->tx_packets;
+	dst->tx_retries = src->tx_retries;
+	dst->tx_failed = src->tx_failed;
+	dst->rx_dropped_misc = src->rx_dropped_misc;
+}
+
+static bool
+wl_sta_cache_usable(struct bcm_cfg80211 *cfg, struct net_device *dev)
+{
+	dhd_pub_t *dhd = (dhd_pub_t *)(cfg->pub);
+
+	return dhd && dhd->early_suspended && cfg->sta_cache_valid &&
+		cfg->sta_cache_dev == dev && wl_get_drv_status(cfg, CONNECTED, dev);
+}
+
+static bool
+wl_sta_cache_hit(struct bcm_cfg80211 *cfg, struct net_device *dev, const u8 *mac,
+	struct station_info *sinfo)
+{
+	if (!wl_sta_cache_usable(cfg, dev) ||
+	    memcmp(mac, cfg->sta_cache_mac, ETHER_ADDR_LEN) != 0)
+		return FALSE;
+	wl_sta_cache_copy(sinfo, &cfg->sta_cache);
+	return TRUE;
+}
+
+static void
+wl_sta_cache_store(struct bcm_cfg80211 *cfg, struct net_device *dev, const u8 *mac,
+	const struct station_info *sinfo)
+{
+	bzero(&cfg->sta_cache, sizeof(cfg->sta_cache));
+	wl_sta_cache_copy(&cfg->sta_cache, sinfo);
+	(void)memcpy_s(cfg->sta_cache_mac, ETHER_ADDR_LEN, mac, ETHER_ADDR_LEN);
+	cfg->sta_cache_dev = dev;
+	cfg->sta_cache_valid = TRUE;
+}
+
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 16, 0))
 static s32
 wl_cfg80211_get_station(struct wiphy *wiphy, struct wireless_dev *wdev,
@@ -8485,6 +8553,7 @@ wl_cfg80211_get_station(struct wiphy *wiphy, struct net_device *dev,
 	wl_rate_info_t *rates = NULL;
 #endif /* WL_RATE_INFO */
 	u8 *curmacp = NULL;
+	bool sta_cache_ok = FALSE;	/* Pixel 6 (S.2.3) */
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(3, 0, 0)) || defined(WL_COMPAT_WIRELESS)
 	s8 eabuf[ETHER_ADDR_STR_LEN];
@@ -8498,6 +8567,9 @@ wl_cfg80211_get_station(struct wiphy *wiphy, struct net_device *dev,
 	s32 ifidx = DHD_BAD_IF;
 
 	RETURN_EIO_IF_NOT_UP(cfg);
+	/* Pixel 6 (S.2.3): Display aus – letzte Antwort, Bus nicht wecken */
+	if (wl_sta_cache_hit(cfg, dev, mac, sinfo))
+		return 0;
 
 	if (cfg80211_to_wl_iftype(dev->ieee80211_ptr->iftype, &wl_iftype, &wl_mode) < 0) {
 		return -EINVAL;
@@ -8751,6 +8823,7 @@ wl_cfg80211_get_station(struct wiphy *wiphy, struct net_device *dev,
 					STA_INFO_BIT(INFO_RX_DROP_MISC) |
 					STA_INFO_BIT(INFO_TX_PACKETS) |
 					STA_INFO_BIT(INFO_TX_FAILED));
+			sta_cache_ok = (err == 0);	/* Pixel 6 (S.2.3): vollständige Antwort */
 get_station_err:
 			if (err && (err != -ENODATA)) {
 				/* Disconnect due to zero BSSID or error to get RSSI */
@@ -8813,6 +8886,8 @@ get_station_err:
 			WL_ERR(("Invalid device mode %d\n", wl_get_mode_by_netdev(cfg, dev)));
 	}
 error:
+	if (sta_cache_ok && !err && wl_iftype == WL_IF_TYPE_STA)
+		wl_sta_cache_store(cfg, dev, mac, sinfo);	/* Pixel 6 (S.2.3) */
 	if (buf) {
 		MFREE(cfg->osh, buf, WLC_IOCTL_MEDLEN);
 	}
@@ -8836,7 +8911,8 @@ wl_cfg80211_dump_station(struct wiphy *wiphy, struct wireless_dev *wdev,
 
 	WL_DBG(("%s: enter, idx=%d\n", __FUNCTION__, idx));
 
-	if (idx == 0) {
+	/* Pixel 6 (S.2.3): Display aus – Liste der letzten Abfrage, Bus nicht wecken */
+	if (idx == 0 && !wl_sta_cache_usable(cfg, ndev)) {
 		assoc_maclist->count = MAX_NUM_OF_ASSOCIATED_DEV;
 		err = wldev_ioctl_get(ndev, WLC_GET_ASSOCLIST,
 			assoc_maclist, sizeof(cfg->assoclist));
@@ -10550,7 +10626,9 @@ wl_cfg80211_mgmt_tx(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
 	struct net_device *dev = NULL;
 	s32 err = BCME_OK;
 	s32 bssidx = 0;
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(7, 0, 0))
 	u32 id;
+#endif
 	bool ack = false;
 	s8 eabuf[ETHER_ADDR_STR_LEN];
 
@@ -10598,11 +10676,15 @@ wl_cfg80211_mgmt_tx(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
 			return -EFAULT;
 		}
 	}
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+	/* Pixel 6/pmOS (C.2): ab 7.x vergibt cfg80211 das Cookie (*cookie bleibt) */
+#else
 	*cookie = 0;
 	id = cfg->send_action_id++;
 	if (id == 0)
 		id = cfg->send_action_id++;
 	*cookie = id;
+#endif
 	mgmt = (const struct ieee80211_mgmt *)buf;
 	if (ieee80211_is_mgmt(mgmt->frame_control)) {
 		if (ieee80211_is_probe_resp(mgmt->frame_control)) {
@@ -10741,6 +10823,16 @@ wl_cfg80211_mgmt_tx(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
 exit:
 	return err;
 }
+
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+/* Pixel 6/pmOS (C.2): 7.x übergibt das Cookie als Wert */
+static s32
+wl_cfg80211_mgmt_tx_v7(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
+	struct cfg80211_mgmt_tx_params *params, u64 cookie)
+{
+	return wl_cfg80211_mgmt_tx(wiphy, cfgdev, params, &cookie);
+}
+#endif
 
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0))
 static void
@@ -11439,9 +11531,17 @@ static struct cfg80211_ops wl_cfg80211_ops = {
 	.set_pmksa = wl_cfg80211_set_pmksa,
 	.del_pmksa = wl_cfg80211_del_pmksa,
 	.flush_pmksa = wl_cfg80211_flush_pmksa,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+	.remain_on_channel = wl_cfgscan_remain_on_channel_v7,
+#else
 	.remain_on_channel = wl_cfgscan_remain_on_channel,
+#endif
 	.cancel_remain_on_channel = wl_cfgscan_cancel_remain_on_channel,
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
+	.mgmt_tx = wl_cfg80211_mgmt_tx_v7,
+#else
 	.mgmt_tx = wl_cfg80211_mgmt_tx,
+#endif
 #if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0))
 	.mgmt_frame_register = wl_cfg80211_mgmt_frame_register,
 #endif /* LINUX_VERSION_CODE < KERNEL_VERSION(5, 8, 0) */

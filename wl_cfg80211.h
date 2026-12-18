@@ -2190,6 +2190,11 @@ struct bcm_cfg80211 {
 	wl_ctx_tsinfo_t tsinfo;
 	struct wl_pmk_list *spmk_info_list;	/* single pmk info list */
 	struct bcm_assoclist assoclist;
+	/* Pixel 6 (S.2.3): letzte Stationsabfrage für den Suspend-Modus (wl_sta_cache_*) */
+	struct net_device *sta_cache_dev;
+	u8 sta_cache_mac[ETH_ALEN];
+	bool sta_cache_valid;
+	struct station_info sta_cache;
 	chanspec_t acs_chspec;	/* Selected chanspec in case of ACS */
 	u32 join_iovar_ver;
 	struct delayed_work ap_work;     /* AP linkup timeout handler */
