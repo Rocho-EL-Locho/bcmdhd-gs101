@@ -3580,12 +3580,12 @@ dhd_set_mac_address(struct net_device *dev, void *addr)
 		}
 #endif /* WL_STATIC_IF */
 		/*
-		 * Pixel 6/pmOS: NetworkManager setzt die Adresse bei
-		 * heruntergefahrener Schnittstelle. Dann ruht der Bus (WLAN_ACCEL_BOOT),
-		 * cur_etheraddr scheitert mit "bus is in suspend" und die Adresse
-		 * ginge verloren. Wie im WL_STATIC_IF-Zweig nur merken; dhd_open
-		 * wendet sie nach dem Hochfahren an. (Androids HAL setzt die Adresse
-		 * bei hochgefahrener Schnittstelle, dort tritt der Fall nicht auf.)
+		 * Pixel 6/pmOS: NetworkManager sets the address while the interface
+		 * is down. The bus is then idle (WLAN_ACCEL_BOOT), cur_etheraddr
+		 * fails with "bus is in suspend" and the address would be lost.
+		 * As in the WL_STATIC_IF branch, only remember it; dhd_open applies
+		 * it after bring-up. (Android's HAL sets the address while the
+		 * interface is up, so the case does not occur there.)
 		 */
 		if (!(dev->flags & IFF_UP)) {
 			NETDEV_ADDR_SET(dev, ETH_ALEN, dhdif->mac_addr, ETH_ALEN);
@@ -7203,12 +7203,12 @@ dhd_open(struct net_device *net)
 #endif
 
 		/*
-		 * Pixel 6/pmOS: eine bei heruntergefahrener Schnittstelle gemerkte
-		 * Adresse (dhd_set_mac_address) jetzt in die Firmware schreiben;
-		 * dhd_sync_with_dongle hat dhd->pub.mac auf die Werksadresse gesetzt.
-		 * Scheitert es, schlägt das Öffnen fehl (wie die übrigen Fehler nach
-		 * dem Busstart), statt still mit der Werksadresse zu senden; die
-		 * gemerkte Adresse bleibt für den nächsten Versuch erhalten.
+		 * Pixel 6/pmOS: write an address remembered while the interface was
+		 * down (dhd_set_mac_address) to the firmware now;
+		 * dhd_sync_with_dongle has set dhd->pub.mac to the factory address.
+		 * If this fails, the open fails (like the other errors after bus
+		 * start) instead of silently sending with the factory address; the
+		 * remembered address is kept for the next attempt.
 		 */
 		if (dhd->iflist[ifidx] && dhd->iflist[ifidx]->set_macaddress &&
 		    memcmp(dhd->iflist[ifidx]->mac_addr, dhd->pub.mac.octet,
@@ -9671,7 +9671,7 @@ dhd_attach(osl_t *osh, struct dhd_bus *bus, uint bus_hdrlen)
 #ifdef DHD_COREDUMP
 	dhd->pub.memdump_enabled = DUMP_MEMFILE;
 #else
-	/* Pixel 6/pmOS (C.2): ohne DHD_COREDUMP sonst DUMP_MEMFILE_BUGON (Kernel-BUG bei FW-Trap) */
+	/* Pixel 6/pmOS: without DHD_COREDUMP this would be DUMP_MEMFILE_BUGON (kernel BUG on a FW trap) */
 	dhd->pub.memdump_enabled = DUMP_DISABLED;
 #endif /* DHD_COREDUMP */
 #endif /* CUSTOMER_HW4_DEBUG */
@@ -10184,7 +10184,7 @@ dhd_bus_start(dhd_pub_t *dhdp)
 	dhd_bus_oob_intr_set(dhdp, TRUE);
 #elif defined(BCMSDIO)
 	/* Enable oob at firmware */
-	/* Pixel 6/pmOS (C.2): nur SDIO – PCIe ohne Wake-Pin hat kein dhd_enable_oob_intr */
+	/* Pixel 6/pmOS: SDIO only - PCIe without a wake pin has no dhd_enable_oob_intr */
 	dhd_enable_oob_intr(dhd->pub.bus, TRUE);
 #endif /* BCMPCIE_OOB_HOST_WAKE */
 #ifdef PCIE_FULL_DONGLE

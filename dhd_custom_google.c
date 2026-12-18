@@ -56,7 +56,7 @@
 #define EXYNOS_PCIE_VENDOR_ID 0x144d
 #if defined(CONFIG_SOC_GOOGLE)
 #define EXYNOS_PCIE_DEVICE_ID 0xecec
-/* Pixel 6/pmOS (C.2): WLAN hängt beim gs101 an Kanal 1; gilt schon vor carddetect (DT ch-num) */
+/* Pixel 6/pmOS: on gs101 the Wi-Fi chip is on channel 1; applies even before carddetect (DT ch-num) */
 #define EXYNOS_PCIE_CH_NUM 1
 #else
 #error "Not supported platform"
@@ -98,7 +98,7 @@ extern int exynos_pcie_l1_exit(int ch_num);
 #ifdef EXYNOS_PCIE_DEBUG
 extern void exynos_pcie_register_dump(int ch_num);
 #endif /* EXYNOS_PCIE_DEBUG */
-/* S.1: immer gebraucht (dhd_plat_pcie_link_an), nicht nur zum Debuggen (Review S.1) */
+/* Always needed (dhd_plat_pcie_link_an), not only for debugging */
 extern int gs101_pcie_link_an(int ch_num);
 #ifdef PRINT_WAKEUP_GPIO_STATUS
 extern void exynos_pin_dbg_show(unsigned int pin, const char* str);
@@ -537,8 +537,8 @@ dhd_wifi_init_gpio(void)
 	wlan_reg_on = of_get_named_gpio(root_node, WIFI_WL_REG_ON_PROPNAME, 0);
 	if (!gpio_is_valid(wlan_reg_on)) {
 		/*
-		 * Pixel 6/pmOS (C.2): WLAN_EN gehört pcie-gs101 (pm_resume/pm_suspend).
-		 * S.1b: die Weckleitung trotzdem einrichten.
+		 * Pixel 6/pmOS: WLAN_EN is owned by pcie-gs101 (pm_resume/pm_suspend).
+		 * Still set up the wake line.
 		 */
 		DHD_ERROR(("%s: kein wl_reg_on, Strom über pcie-gs101\n", __FUNCTION__));
 		goto host_wake;
@@ -612,8 +612,8 @@ dhd_wlan_power(int onoff)
 
 	if (!gpio_is_valid(wlan_reg_on)) {
 		/*
-		 * Pixel 6/pmOS (C.2): WL_REG_ON gehört pcie-gs101. Aus = Link aus und
-		 * Chip stromlos; an = Chip versorgt, der Link folgt mit pm_resume.
+		 * Pixel 6/pmOS: WL_REG_ON is owned by pcie-gs101. Off = link off and
+		 * chip unpowered; on = chip powered, the link follows with pm_resume.
 		 */
 		return gs101_pcie_wlan_power(pcie_ch_num, onoff);
 	}
@@ -647,7 +647,7 @@ dhd_wlan_power(int onoff)
 }
 EXPORT_SYMBOL(dhd_wlan_power);
 
-/* S.1: späte PM-Rückrufe dürfen nur bei laufendem Link auf den Chip zugreifen */
+/* Late PM callbacks may only access the chip while the link is up */
 int dhd_plat_pcie_link_an(void)
 {
 	return gs101_pcie_link_an(pcie_ch_num) == 1;

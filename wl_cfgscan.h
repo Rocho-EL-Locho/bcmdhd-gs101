@@ -152,7 +152,7 @@ extern s32 wl_cfgscan_remain_on_channel(struct wiphy *wiphy, bcm_struct_cfgdev *
 	struct ieee80211_channel *channel, unsigned int duration, u64 *cookie,
 	const u8 *rx_addr);
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
-/* Pixel 6/pmOS (C.2): Hülle mit 7.x-Signatur (Cookie als Wert) */
+/* Pixel 6/pmOS: wrapper with the 7.x signature (cookie passed by value) */
 extern s32 wl_cfgscan_remain_on_channel_v7(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
 	struct ieee80211_channel *channel, unsigned int duration, u64 cookie,
 	const u8 *rx_addr);

@@ -325,12 +325,12 @@ dhd_cpu_callback(struct notifier_block *nfb, unsigned long action, void *hcpu)
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 10, 0))
 /*
- * Pixel 6/pmOS: cpuhp_setup_state(CPUHP_AP_ONLINE_DYN, …) vergibt einen
- * dynamischen Zustand und liefert dessen Nummer zurück; entfernt werden muss
- * genau dieser. Google entfernte fest CPUHP_AP_ONLINE_DYN – der Eintrag „dhd“
- * blieb nach rmmod mit Zeigern ins entladene Modul stehen, und der nächste
- * CPU-Hotplug (deep schaltet die Nebenkerne ab) sprang ins Leere: Handy hing
- * bei „rmmod bcmdhd4389, dann deep“ (14.11., 20.11., 24.11.).
+ * Pixel 6/pmOS: cpuhp_setup_state(CPUHP_AP_ONLINE_DYN, ...) allocates a
+ * dynamic state and returns its number; exactly that one must be removed.
+ * Google removed CPUHP_AP_ONLINE_DYN itself - the "dhd" entry stayed behind
+ * after rmmod with pointers into the unloaded module, and the next CPU
+ * hotplug (deep sleep takes the secondary cores offline) jumped into
+ * nothing: the phone hung on "rmmod bcmdhd4389, then deep sleep".
  */
 static int dhd_cpuhp_state = -1;
 #endif

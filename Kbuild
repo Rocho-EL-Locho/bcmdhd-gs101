@@ -33,11 +33,11 @@ else
  $(warning : ** out-of-tree Kbuild BCMDHD_ROOT=$(BCMDHD_ROOT)**)
 endif
 
-# Pixel 6 / postmarketOS (Phase C.2): Google-Pfad ohne Google-Kernel
+# Pixel 6 / postmarketOS: Google code path without Google's kernel tree
 CONFIG_SOC_GOOGLE := y
 DHDCFLAGS += -DCONFIG_SOC_GOOGLE
 DHDCFLAGS += -include $(BCMDHD_ROOT)/include/pmos_compat.h
-# wie Googles Makefile (EXTRA_CFLAGS) für Out-of-tree-Bau
+# as in Google's Makefile (EXTRA_CFLAGS) for the out-of-tree build
 DHDCFLAGS += -Wno-missing-prototypes
 
 # For pixel build, unset SOC related configs which are defined in DHD
@@ -77,7 +77,7 @@ CONFIG_DHD_SET_RANDOM_MAC_VAL=0x001A11
 CONFIG_WLAN_REGION_CODE=100
 CONFIG_WLAIBSS=y
 CONFIG_WL_RELMCAST=y
-# S.1b: Out-of-Band-Host-Wake (wl_host_wake = gpa7-0 im DT) wie Google
+# Out-of-band host wake (wl_host_wake = gpa7-0 in the DT) as on Google's kernel
 CONFIG_BCMDHD_OOB_HOST_WAKE=y
 CONFIG_BCMDHD_GET_OOB_STATE=y
 
@@ -114,7 +114,7 @@ DHDCFLAGS += -Wall -Wstrict-prototypes -Wno-parentheses-equality -Dlinux -DLINUX
 	-DWL_P2P_USE_RANDMAC
 
 DHDCFLAGS += -DOEM_ANDROID
-# Pixel 6/pmOS (C.2): kein DHD_COREDUMP (sscoredump fehlt)
+# Pixel 6/pmOS: no DHD_COREDUMP (sscoredump is missing)
 
 #################
 # Common feature
@@ -228,7 +228,7 @@ ifneq ($(CONFIG_BCMDHD_PCIE),)
 # Use spin_lock_bh locks
 	DHDCFLAGS += -DDHD_USE_SPIN_LOCK_BH
 # Enable SSSR Dump
-	# Pixel 6/pmOS (C.2): kein DHD_SSSR_DUMP
+	# Pixel 6/pmOS: no DHD_SSSR_DUMP
 # Enable FIS Dump
 #	DHDCFLAGS += -DDHD_FIS_DUMP
 # Enable System Debug Trace Controller, Embedded Trace Buffer
@@ -259,7 +259,7 @@ ifneq ($(CONFIG_SOC_GOOGLE),)
 	DHDCFLAGS += -DCLEAN_IRQ_AFFINITY_HINT
 	DHDCFLAGS += -DIRQ_AFFINITY_BIG_CORE=4
 	DHDCFLAGS += -DIRQ_AFFINITY_SMALL_CORE=4
-	# Pixel 6/pmOS (C.2): raise_softirq nicht exportiert
+	# Pixel 6/pmOS: raise_softirq is not exported
 	# Tx/Rx tasklet bounds
 	DHDCFLAGS += -DDHD_TX_CPL_BOUND=64
 	DHDCFLAGS += -DDHD_TX_POST_BOUND=128
@@ -351,8 +351,8 @@ endif
 
 # Android Feature
 DHDCFLAGS += -DAPF
-# S.1b: klassische Paketfilter – im Schlafmodus (SETSUSPENDMODE 1) nur Unicast zum Host,
-# sonst weckt jeder Broadcast (Android nutzt dafür APF aus dem Framework)
+# Classic packet filters: in suspend mode (SETSUSPENDMODE 1) only unicast goes to the host,
+# otherwise every broadcast wakes it (Android uses APF from the framework for this)
 DHDCFLAGS += -DPKT_FILTER_SUPPORT
 DHDCFLAGS += -DWL_APF_PROGRAM_MAX_SIZE=4096
 DHDCFLAGS += -DDHD_GET_VALID_CHANNELS
@@ -571,7 +571,7 @@ ifeq ($(CONFIG_SOC_GS201),)
 	DHDCFLAGS += -DDHD_ALLOC_COHERENT_MEM_FROM_ATOMIC_POOL
 endif
 # Runtime PM feature
-	# Pixel 6/pmOS: wie Google (Bus nach 5 x 100 ms Leerlauf in D3, Link aus)
+	# Pixel 6/pmOS: as on Google's kernel (bus goes to D3 after 5 x 100 ms idle, link off)
 	DHDCFLAGS += -DDHD_PCIE_RUNTIMEPM -DMAX_IDLE_COUNT=5
 
 #AXI error logging
@@ -936,7 +936,7 @@ ifneq ($(CONFIG_SOC_GOOGLE),)
 	DHDCFLAGS += -DDHD_MODULE_INIT_FORCE_SUCCESS
 	DHDCFLAGS += -DSUPPORT_MULTIPLE_NVRAM -DSUPPORT_MULTIPLE_CLMBLOB
 	DHDCFLAGS += -DDHD_LB_TXP_DEFAULT_ENAB
-	# Pixel 6/pmOS (C.2): kein DHD_SSSR_COREDUMP
+	# Pixel 6/pmOS: no DHD_SSSR_COREDUMP
 	DHDCFLAGS += -DDHD_REDUCE_PM_LOG
 	# LB RXP Flow control to avoid OOM
 	DHDCFLAGS += -DLB_RXP_STOP_THR=500 -DLB_RXP_STRT_THR=499

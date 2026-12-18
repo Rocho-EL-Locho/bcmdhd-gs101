@@ -895,10 +895,10 @@ static int dhdpcie_pci_resume_early(struct device *dev)
 	}
 
 	/*
-	 * Pixel 6 (S.1): Liegt der Link noch schlafen (resume_early läuft vor
-	 * resume) oder ist der Chip zurückgesetzt/stromlos, friert jeder
-	 * BAR-Zugriff (pcie_corereg) den Bus ein. Nur der Weckgrund ginge
-	 * verloren.
+	 * Pixel 6: If the link is still asleep (resume_early runs before
+	 * resume) or the chip is reset/unpowered, any BAR access
+	 * (pcie_corereg) freezes the bus. Only the wake reason would be
+	 * lost.
 	 */
 	if (!bus->dhd || bus->dhd->dongle_reset || !dhd_plat_pcie_link_an()) {
 		DHD_INFO(("%s: Link aus oder Chip aus, kein Registerzugriff\n", __FUNCTION__));

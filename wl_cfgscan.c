@@ -5510,7 +5510,7 @@ exit:
 		(void)memcpy_s(&cfg->remain_on_chan, sizeof(struct ieee80211_channel),
 			channel, sizeof(struct ieee80211_channel));
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0))
-		/* Pixel 6/pmOS (C.2): ab 7.x vergibt cfg80211 das Cookie */
+		/* Pixel 6/pmOS: from 7.x on cfg80211 allocates the cookie */
 		cfg->last_roc_id = *cookie;
 #else
 		id = ++cfg->last_roc_id;
@@ -5532,7 +5532,7 @@ exit:
 }
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(7, 0, 0)) && defined(WL_CFG80211_P2P_DEV_IF)
-/* Pixel 6/pmOS (C.2): 7.x übergibt das Cookie als Wert */
+/* Pixel 6/pmOS: 7.x passes the cookie by value */
 s32
 wl_cfgscan_remain_on_channel_v7(struct wiphy *wiphy, bcm_struct_cfgdev *cfgdev,
 	struct ieee80211_channel *channel, unsigned int duration, u64 cookie,
