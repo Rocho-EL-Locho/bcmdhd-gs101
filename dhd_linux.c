@@ -8054,6 +8054,11 @@ void dhd_unregister_net(struct net_device *net, bool need_rtnl_lock)
 int dhd_register_net(struct net_device *net, bool need_rtnl_lock)
 {
 	int err = 0;
+
+	/* below the bus device in sysfs like the interfaces cfg80211 creates (wiphy_dev) */
+	if (!net->dev.parent && net->ieee80211_ptr && net->ieee80211_ptr->wiphy &&
+	    wiphy_dev(net->ieee80211_ptr->wiphy))
+		SET_NETDEV_DEV(net, wiphy_dev(net->ieee80211_ptr->wiphy));
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
 	if (need_rtnl_lock) {
 		rtnl_lock();

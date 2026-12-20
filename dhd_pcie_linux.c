@@ -1678,6 +1678,14 @@ dhdpcie_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent)
 		return -ENODEV;
 	}
 
+#ifdef WL_CFG80211
+	/*
+	 * Parent device for the wiphy and the network interfaces (only the SDIO path set it): with it
+	 * wlan0 sits below the PCI device in sysfs like with mainline drivers, and user space
+	 * (e.g. PowerDevil) recognises a wake-up by the Wi-Fi chip as a network wake-up.
+	 */
+	wl_cfg80211_set_parent_dev(&pdev->dev);
+#endif /* WL_CFG80211 */
 	if (dhdpcie_init (pdev)) {
 		DHD_ERROR(("%s: PCIe Enumeration failed\n", __FUNCTION__));
 		return -ENODEV;

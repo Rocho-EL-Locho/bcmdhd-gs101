@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1 (2026-12-20)
+
+- The wiphy and the network interfaces hang below the PCI device in sysfs (`wlan0` in
+  `…/0000:01:00.0/net/`), like mainline drivers; only the SDIO path set the parent device before.
+  User space can then tell a wake-up by the Wi-Fi chip from others: PowerDevil keeps the display
+  off after such a wake-up instead of turning it on (like Android). Needs a `.link` file that keeps
+  the name `wlan0` (oriole-system 1.5.0).
+
 ## 1.0 (2026-12-18)
 
 - First release as a separate repository.
