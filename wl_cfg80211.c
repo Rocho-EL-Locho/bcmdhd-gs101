@@ -4823,6 +4823,38 @@ wl_set_set_wapi_ie(struct net_device *dev, struct cfg80211_connect_params *sme)
 }
 #endif /* BCMWAPI_WPI */
 
+#if defined(WL_CLIENT_SAE) && defined(MFP)
+/* Open System authentication with the SAE AKM is only valid for PMKSA caching,
+ * i.e. with a PMKID in the RSNE. NetworkManager sets auth_alg=OPEN for access
+ * points in WPA2/WPA3 transition mode, and wpa_supplicant lets that override SAE
+ * when the driver has its own SME. The access point then never answers the
+ * association request.
+ */
+static bool
+wl_open_auth_needs_sae(struct cfg80211_connect_params *sme)
+{
+	const bcm_tlv_t *rsne;
+	const u8 *rsn_cap = NULL;
+	const u8 *ptr, *end;
+
+	if (!(sme->flags & CONNECT_REQ_EXTERNAL_AUTH_SUPPORT) ||
+		!sme->crypto.n_akm_suites ||
+		(sme->crypto.akm_suites[0] != WLAN_AKM_SUITE_SAE)) {
+		return FALSE;
+	}
+
+	rsne = bcm_parse_tlvs((const u8 *)sme->ie, sme->ie_len, DOT11_MNG_RSN_ID);
+	if (!rsne || wl_cfg80211_get_rsn_capa(rsne, &rsn_cap) || !rsn_cap) {
+		return FALSE;
+	}
+
+	/* The PMKID count follows the RSN capabilities and may be left out */
+	ptr = rsn_cap + RSN_CAP_LEN;
+	end = (const u8 *)rsne + TLV_HDR_LEN + rsne->len;
+	return ((end - ptr) < WPA2_PMKID_COUNT_LEN) || !(ptr[0] | ptr[1]);
+}
+#endif /* WL_CLIENT_SAE && MFP */
+
 static s32
 wl_set_auth_type(struct net_device *dev, struct cfg80211_connect_params *sme)
 {
@@ -4840,6 +4872,13 @@ wl_set_auth_type(struct net_device *dev, struct cfg80211_connect_params *sme)
 	switch (sme->auth_type) {
 	case NL80211_AUTHTYPE_OPEN_SYSTEM:
 		val = WL_AUTH_OPEN_SYSTEM;
+#if defined(WL_CLIENT_SAE) && defined(MFP)
+		if (wl_open_auth_needs_sae(sme)) {
+			WL_INFORM_MEM(("[%s] SAE instead of open system\n", dev->name));
+			val = DOT11_SAE;
+			break;
+		}
+#endif /* WL_CLIENT_SAE && MFP */
 		WL_DBG(("open system\n"));
 		break;
 	case NL80211_AUTHTYPE_SHARED_KEY:
