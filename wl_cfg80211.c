@@ -24885,7 +24885,7 @@ static s32
 wl_notify_start_auth(struct bcm_cfg80211 *cfg,
 	bcm_struct_cfgdev *cfgdev, const wl_event_msg_t *e, void *data)
 {
-	struct cfg80211_external_auth_params ext_auth_param;
+	struct cfg80211_external_auth_params ext_auth_param = {0};
 	struct net_device *ndev = cfgdev_to_wlc_ndev(cfgdev, cfg);
 	u32 datalen = be32_to_cpu(e->datalen);
 	wl_auth_start_evt_t *evt_data = (wl_auth_start_evt_t *)data;
