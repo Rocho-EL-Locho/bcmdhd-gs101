@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2 (unreleased)
+
+- Fixes for WPA3 (SAE), which wpa_supplicant computes like on Android (external authentication). Not
+  tested on the device yet. Three things were in the way:
+  - Access points in WPA2/WPA3 transition mode: NetworkManager asks for open authentication there,
+    and the firmware then authenticated openly with the SAE AKM. The driver now uses SAE unless the
+    request carries a PMKID.
+  - The request to wpa_supplicant contained stack garbage as MLD address.
+  - The request was sent with the wiphy lock held, in the reverse order of an interface change.
+
 ## 1.1 (2026-12-20)
 
 - The wiphy and the network interfaces hang below the PCI device in sysfs (`wlan0` in
