@@ -24848,20 +24848,6 @@ wl_cfg80211_debug_data_dump(struct net_device *dev, u8 *buf, u32 buf_len)
 	return len;
 }
 
-void
-wl_cfg80211_wdev_lock(struct wireless_dev *wdev)
-{
-	wiphy_lock(wdev->wiphy);
-	__acquire(wdev->mtx);
-}
-
-void
-wl_cfg80211_wdev_unlock(struct wireless_dev *wdev)
-{
-	__release(wdev->mtx);
-	wiphy_unlock(wdev->wiphy);
-}
-
 #ifdef WL_CLIENT_SAE
 static bool
 wl_is_pmkid_available(struct net_device *dev, const u8 *bssid)
@@ -24890,7 +24876,6 @@ wl_notify_start_auth(struct bcm_cfg80211 *cfg,
 	u32 datalen = be32_to_cpu(e->datalen);
 	wl_auth_start_evt_t *evt_data = (wl_auth_start_evt_t *)data;
 	wl_assoc_mgr_cmd_t cmd;
-	struct wireless_dev *wdev = ndev->ieee80211_ptr;
 	int err = BCME_OK;
 
 	WL_DBG(("Enter \n"));
@@ -24919,9 +24904,10 @@ wl_notify_start_auth(struct bcm_cfg80211 *cfg,
 	WL_INFORM_MEM(("call cfg80211_external_auth_request, BSSID:"MACDBG"\n",
 		MAC2STRDBG(&evt_data->bssid)));
 
-	wl_cfg80211_wdev_lock(wdev);
+	/* No wiphy lock here: the event handler holds if_sync, and cfg80211 calls
+	 * change_virtual_intf with the wiphy lock held, which takes if_sync.
+	 */
 	err = cfg80211_external_auth_request(ndev, &ext_auth_param, GFP_KERNEL);
-	wl_cfg80211_wdev_unlock(wdev);
 	if (err) {
 		WL_ERR(("Send external auth request failed, ret %d\n", err));
 		err = BCME_ERROR;
