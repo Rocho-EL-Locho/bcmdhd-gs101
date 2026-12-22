@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2 (unreleased)
+## 1.2 (2026-12-22)
 
 - WPA3 (SAE) works: pure WPA3, WPA2/WPA3 transition mode and hash-to-element. wpa_supplicant computes
   SAE like on Android (external authentication). Four things were in the way:
