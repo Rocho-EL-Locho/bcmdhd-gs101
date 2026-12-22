@@ -6959,6 +6959,26 @@ dhd_open(struct net_device *net)
 	if (dhd->pub.up == 1) {
 		/* already up */
 		DHD_ERROR(("Primary net_device is already up \n"));
+		/*
+		 * Pixel 6/pmOS: with wlan1 open, dhd_stop leaves the firmware up and
+		 * the bring-up below is skipped. Write an address remembered while
+		 * wlan0 was down (dhd_set_mac_address) here, otherwise the firmware
+		 * keeps the one of the previous network and the answers of the
+		 * access point do not match the address of the net_device.
+		 */
+		ifidx = dhd_net2idx(dhd, net);
+		if (ifidx == 0 && dhd->iflist[0] && dhd->iflist[0]->set_macaddress &&
+		    memcmp(dhd->iflist[0]->mac_addr, dhd->pub.mac.octet,
+		           ETHER_ADDR_LEN) != 0) {
+			if (_dhd_set_mac_address(dhd, 0, dhd->iflist[0]->mac_addr) != 0) {
+				DHD_ERROR(("%s: remembered MAC not accepted\n",
+					__FUNCTION__));
+				mutex_unlock(&dhd->pub.ndev_op_sync);
+				return -EIO;
+			}
+			DHD_ERROR(("%s: remembered MAC "MACDBG" set, was already up\n",
+				__FUNCTION__, MAC2STRDBG(dhd->iflist[0]->mac_addr)));
+		}
 		mutex_unlock(&dhd->pub.ndev_op_sync);
 		return BCME_OK;
 	}
