@@ -2,8 +2,11 @@
 
 ## 1.2 (unreleased)
 
-- Fixes for WPA3 (SAE), which wpa_supplicant computes like on Android (external authentication). Not
-  tested on the device yet. Three things were in the way:
+- WPA3 (SAE) works: pure WPA3, WPA2/WPA3 transition mode and hash-to-element. wpa_supplicant computes
+  SAE like on Android (external authentication). Four things were in the way:
+  - wpa_supplicant reports SAE networks as WPA version 3, which the driver did not know; it then
+    switched WPA off in the firmware, and the association request after SAE was never sent. Android's
+    wpa_supplicant for Broadcom chips reports version 2 instead.
   - Access points in WPA2/WPA3 transition mode: NetworkManager asks for open authentication there,
     and the firmware then authenticated openly with the SAE AKM. The driver now uses SAE unless the
     request carries a PMKID.
