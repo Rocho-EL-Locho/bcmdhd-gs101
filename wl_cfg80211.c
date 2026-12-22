@@ -8963,8 +8963,17 @@ wl_cfg80211_dump_station(struct wiphy *wiphy, struct wireless_dev *wdev,
 
 	WL_DBG(("%s: enter, idx=%d\n", __FUNCTION__, idx));
 
-	/* Pixel 6: display off - list from the last query, do not wake the bus */
-	if (idx == 0 && !wl_sta_cache_usable(cfg, ndev)) {
+	/* Pixel 6: display off - station from the last query, do not wake the bus.
+	 * Not from cfg->assoclist: a query for another interface (hotspot) overwrites it.
+	 */
+	if (wl_sta_cache_usable(cfg, ndev)) {
+		if (idx != 0)
+			return -ENOENT;
+		(void)memcpy_s(mac, ETH_ALEN, cfg->sta_cache_mac, ETH_ALEN);
+		return wl_cfg80211_get_station(wiphy, wdev, mac, sinfo);
+	}
+
+	if (idx == 0) {
 		assoc_maclist->count = MAX_NUM_OF_ASSOCIATED_DEV;
 		err = wldev_ioctl_get(ndev, WLC_GET_ASSOCLIST,
 			assoc_maclist, sizeof(cfg->assoclist));

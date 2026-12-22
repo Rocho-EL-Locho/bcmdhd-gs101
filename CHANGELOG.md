@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Display off: a station query for `wlan0` no longer returns the devices of a hotspot on another interface, or nothing.
+  The list it was answered from is shared by all interfaces. **Not compiled or tried yet.**
+
 ## 1.2 (2026-12-22)
 
 - WPA3 (SAE) works: pure WPA3, WPA2/WPA3 transition mode and hash-to-element. wpa_supplicant computes
