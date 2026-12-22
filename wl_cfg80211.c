@@ -7062,6 +7062,18 @@ wl_cfg80211_connect(struct wiphy *wiphy, struct net_device *dev,
 	WL_DBG(("Enter len=%zu\n", sme->ie_len));
 	RETURN_EIO_IF_NOT_UP(cfg);
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 3, 0))
+	/* wpa_supplicant reports SAE networks as NL80211_WPA_VERSION_3 instead of 2.
+	 * Android's build for Broadcom chips never does (CONFIG_DRIVER_NL80211_BRCM),
+	 * and this driver only knows 1 and 2: it would set wpa_auth to 0, the firmware
+	 * then ignores wpaie and cannot build the association request after SAE.
+	 */
+	if (sme->crypto.wpa_versions & NL80211_WPA_VERSION_3) {
+		sme->crypto.wpa_versions &= ~NL80211_WPA_VERSION_3;
+		sme->crypto.wpa_versions |= NL80211_WPA_VERSION_2;
+	}
+#endif
+
 	/* syncronize the connect states */
 	mutex_lock(&cfg->connect_sync);
 
