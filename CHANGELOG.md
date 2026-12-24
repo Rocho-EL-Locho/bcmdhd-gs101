@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- No `aware_nmi0` interface any more. Only Android's WiFi HAL uses it; NetworkManager showed it as a free WiFi device, and the
+  hotspot button of Plasma picked it instead of `wlan1`.
+
 ## 1.3 (2026-12-24)
 
 - Display off: a station query for `wlan0` no longer returns the devices of a hotspot on another interface, or nothing.

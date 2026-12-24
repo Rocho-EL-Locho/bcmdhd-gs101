@@ -123,9 +123,10 @@ struct wl_ibss;
 #define WL_SOFTAP_6G
 #endif /* WL_6G_BAND && !WL_DISABLE_SOFTAP_6G */
 
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 4, 0) && !defined(WL_NMI_IF))
-#define WL_NMI_IF
-#endif /* LINUX_VERSION_CODE >= (4, 17, 0) && !(WL_NMI_IF) */
+/* WL_NMI_IF stays off: aware_nmi0 only carries the WiFi Aware events of Android's HAL. On other
+ * systems it looks like a free WiFi device that can be an access point, and Plasma picked it for
+ * the hotspot.
+ */
 
 /* Define to default v6 */
 #define USE_STA_INFO_V6
