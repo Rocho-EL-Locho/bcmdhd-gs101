@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.3 (2026-12-24)
 
 - Display off: a station query for `wlan0` no longer returns the devices of a hotspot on another interface, or nothing.
-  The list it was answered from is shared by all interfaces. Compiled, not tried yet.
+  The list it was answered from is shared by all interfaces. Runs in the kernel, the hotspot itself is not tried yet.
 - `wlan0` changes its address also while `wlan1` is open. The firmware stays up then and kept the address of the previous network;
-  joining a WPA3 network failed with `ASSOC-REJECT` until `wlan1` was closed. Compiled, not tried yet.
+  joining a WPA3 network failed with `ASSOC-REJECT` until `wlan1` was closed. Runs in the kernel, the hotspot itself is not tried yet.
 
 ## 1.2 (2026-12-22)
 
